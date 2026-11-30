@@ -1,9 +1,10 @@
 import type { Game } from "@/stores/gameStore";
+import { isMinecraftGame } from "@/lib/minecraft";
 
 const DAY = 86_400_000;
 const SHELF_MAX = 14;
 
-/** Games the Home page may suggest: not archived, not hidden, and not Modrinth profiles. */
+/** Games the Home page may suggest: not archived, not hidden, and not Minecraft instances. */
 export function visibleGames(games: Game[], hiddenIds: string[]): Game[] {
   const hidden = new Set(hiddenIds);
   return games.filter(
@@ -11,7 +12,7 @@ export function visibleGames(games: Game[], hiddenIds: string[]): Game[] {
       g.status !== "removed" &&
       !g.isHidden &&
       !hidden.has(g.id) &&
-      !g.id.startsWith("modrinth_"),
+      !isMinecraftGame(g),
   );
 }
 

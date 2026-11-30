@@ -70,7 +70,18 @@ use commands::{
         search_steamgrid_artwork, verify_igdb_keys, verify_steamgrid_key,
     },
     milestones::{check_session_milestones, evaluate_milestones_batch},
-    modrinth::sync_modrinth_profiles,
+    minecraft::{
+        import_modpack, minecraft_running, open_modpack_site, open_prism, search_modrinth_modpacks,
+        set_minecraft_launch_options, sync_minecraft,
+    },
+    minecraft_install::{
+        check_modpack_update, create_minecraft_instance, install_modrinth_modpack, minecraft_setup,
+        minecraft_versions, update_modpack,
+    },
+    minecraft_tools::{
+        backup_world, get_minecraft_account, minecraft_crash_since, minecraft_details, minecraft_open,
+        prism_accounts, set_instance_memory, set_minecraft_account,
+    },
     queue::{
         add_to_play_queue, clear_play_queue, get_play_queue, remove_from_play_queue,
         reorder_play_queue,
@@ -322,7 +333,14 @@ pub fn run() {
         })
         .setup(|app| {
             setup_tray(app)?;
+            // `Nexus.exe --hidden` (Windows autostart): start in the tray.
+            if std::env::args().any(|a| a == "--hidden") {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
             commands::backup::start_backup_scheduler(app.handle().clone());
+            commands::minecraft::start_minecraft_watcher(app.handle().clone());
 
             // Twitch embed-iframe proxy. Twitch refuses to render player.twitch.tv
             // and the chat embed when the parent's hostname is `tauri.localhost`
@@ -521,7 +539,27 @@ pub fn run() {
             get_xp_history,
             get_xp_breakdown,
             award_xp,
-            sync_modrinth_profiles,
+            sync_minecraft,
+            minecraft_running,
+            open_prism,
+            search_modrinth_modpacks,
+            install_modrinth_modpack,
+            import_modpack,
+            open_modpack_site,
+            set_minecraft_launch_options,
+            check_modpack_update,
+            create_minecraft_instance,
+            minecraft_setup,
+            minecraft_versions,
+            update_modpack,
+            backup_world,
+            get_minecraft_account,
+            minecraft_crash_since,
+            minecraft_details,
+            minecraft_open,
+            prism_accounts,
+            set_instance_memory,
+            set_minecraft_account,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

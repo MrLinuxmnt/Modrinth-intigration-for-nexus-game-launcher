@@ -141,14 +141,21 @@ pub fn launch_game(
     protocol: String,
     target: String,
 ) -> Result<LaunchResult, CommandError> {
-    // Direct Java launch for Modrinth Minecraft instances (bypasses Modrinth GUI!)
-    if game_id.starts_with("modrinth_") {
-        return Ok(match crate::commands::modrinth::launch_modrinth_instance(&game_id) {
+    // Minecraft: Prism instances start through `prismlauncher -l`, Modrinth App
+    // profiles directly via Java. Tracking then looks for the instance's Java
+    // process (see `minecraft::minecraft_running`), so pid may stay None.
+    if crate::commands::minecraft::is_minecraft_id(&game_id) {
+        let launched = if game_id.starts_with(crate::commands::minecraft::PRISM_PREFIX) {
+            crate::commands::minecraft::launch_prism_instance(&game_id).map(|_| None)
+        } else {
+            crate::commands::modrinth::launch_modrinth_instance(&game_id).map(Some)
+        };
+        return Ok(match launched {
             Ok(pid) => LaunchResult {
                 session_id: uuid::Uuid::new_v4().to_string(),
                 game_id,
-                status: "running".to_string(),
-                pid: Some(pid),
+                status: "launched".to_string(),
+                pid,
                 error: None,
             },
             Err(err) => LaunchResult {

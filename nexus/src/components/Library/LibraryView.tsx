@@ -17,6 +17,7 @@ import { SyncActivityDot } from "./SyncActivityDot";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RefreshCw, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isMinecraftGame } from "@/lib/minecraft";
 
 const SOURCE_LABELS: Record<GameSource, string> = {
   steam: "Steam", epic: "Epic Games", gog: "GOG", ubisoft: "Ubisoft",
@@ -93,7 +94,7 @@ export function LibraryView({
         (g) =>
           !hiddenGameIds.includes(g.id) &&
           g.status !== "removed" &&
-          !g.id.startsWith("modrinth_"),
+          !isMinecraftGame(g),
       ),
     [games, hiddenGameIds],
   );

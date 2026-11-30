@@ -165,12 +165,13 @@ pub async fn fetch_metadata_for_game(
     // Use normalized title for API lookups (TM, (R), ® etc. break IGDB/SteamGridDB matching)
     let search_name = utils::normalize_game_title(&game_name);
 
-    // Modrinth Minecraft profiles (e.g. "1.16.5" or custom modpacks) don't exist on IGDB.
-    // Skip IGDB lookups for them so metadata sync never fails with "no IGDB match".
-    let is_modrinth = game_id.starts_with("modrinth_");
+    // Minecraft instances (Prism instances, Modrinth profiles such as "1.16.5" or
+    // custom modpacks) don't exist on IGDB. Skip IGDB lookups for them so
+    // metadata sync never fails with "no IGDB match".
+    let is_minecraft = crate::commands::minecraft::is_minecraft_id(game_id);
 
     // Fetch IGDB metadata if available
-    if !is_modrinth {
+    if !is_minecraft {
         if let Some(ref igdb) = ctx.igdb {
             match fetch_igdb_metadata(igdb, db, game_id, &search_name, &source, source_id.as_deref())
                 .await

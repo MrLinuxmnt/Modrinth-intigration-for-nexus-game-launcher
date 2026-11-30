@@ -1,0 +1,65 @@
+# Builds Nexus.exe on Windows for every push and runs the tests, so a
+# release ZIP can be taken straight from the artifact.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "nexus-website/**"
+      - "**.md"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: nexus
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nexus/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: nexus/src-tauri
+
+      - run: npm ci
+
+      - name: Frontend tests
+        run: npx vitest run
+
+      - name: Minecraft backend tests
+        working-directory: nexus/src-tauri
+        run: cargo test --lib -- minecraft modrinth launcher::tests
+
+      # Real check of the automatic setup: installs Prism from GitHub on the
+      # clean runner, then the tab's Prism detection must find it.
+      - name: Prism auto-install test
+        working-directory: nexus/src-tauri
+        run: cargo test --lib -- --ignored ci_installs_prism_from_github
+
+      # No bundle: an installer would need the updater signing key.
+      - name: Build Nexus.exe
+        run: npx tauri build --no-bundle
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-windows
+          path: nexus/src-tauri/target/release/Nexus.exe
+          retention-days: 14

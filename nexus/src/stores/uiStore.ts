@@ -14,7 +14,7 @@ export type SortField =
 export type SortDirection = "asc" | "desc";
 export type StatsScrollTarget = "xp" | "milestones";
 
-export type NavItem = "home" | "library" | "modrinth" | "stats" | "random" | "twitch" | "wrapped" | "completed" | "archive" | "achievements" | "settings";
+export type NavItem = "home" | "library" | "minecraft" | "stats" | "random" | "twitch" | "wrapped" | "completed" | "archive" | "achievements" | "settings";
 
 export type SettingsCategory =
   | "library"

@@ -236,12 +236,14 @@ describe("v1 Data & health settings", () => {
 
     fireEvent.click(screen.getByTestId("data-reset-keep-keys"));
     fireEvent.click(screen.getByTestId("data-reset-everything"));
-    fireEvent.click(screen.getByTestId("confirm-action"));
+    fireEvent.click(await screen.findByTestId("confirm-action"));
     await waitFor(() => expect(invoked("reset_keep_keys")).toHaveLength(1));
 
+    // The first dialog closes asynchronously; wait for the second one.
+    await waitFor(() => expect(screen.queryByTestId("confirm-action")).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId("data-reset-library"));
     expect(invoked("reset_library_keep_stats")).toHaveLength(0);
-    fireEvent.click(screen.getByTestId("confirm-action"));
+    fireEvent.click(await screen.findByTestId("confirm-action"));
     await waitFor(() => expect(invoked("reset_library_keep_stats")).toHaveLength(1));
     expect(invoked("reset_all")).toHaveLength(0);
   });

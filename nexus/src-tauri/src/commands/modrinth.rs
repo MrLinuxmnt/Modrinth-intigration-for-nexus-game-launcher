@@ -1,16 +1,16 @@
-use crate::db::DbState;
+//! Modrinth App profiles as games (based on MrLinuxmnt's Modrinth integration).
+//! Read-only on Modrinth's data: `app.db` is opened read-only.
+
 use rusqlite::{params, Connection, OpenFlags};
-use serde::Serialize;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Manager, State};
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ModrinthSyncResult {
-    pub synced: usize,
-    pub icons_copied: usize,
+fn open_modrinth_db(db_file: &Path) -> rusqlite::Result<Connection> {
+    Connection::open_with_flags(
+        db_file,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
 }
 
 struct MrProfile {
@@ -21,7 +21,7 @@ struct MrProfile {
     last_played_unix: i64,
 }
 
-fn unix_to_iso8601(secs: u64) -> String {
+pub fn unix_to_iso8601(secs: u64) -> String {
     let days = (secs / 86400) as i64;
     let rem = secs % 86400;
     let hh = rem / 3600;
@@ -75,14 +75,7 @@ fn read_modrinth_profiles(mr_root: &Path) -> Vec<MrProfile> {
         return out;
     }
 
-    let conn = Connection::open(&db_file).or_else(|_| {
-        Connection::open_with_flags(
-            &db_file,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-    });
-
-    let Ok(conn) = conn else {
+    let Ok(conn) = open_modrinth_db(&db_file) else {
         return out;
     };
     let _ = conn.busy_timeout(std::time::Duration::from_millis(500));
@@ -106,39 +99,31 @@ fn read_modrinth_profiles(mr_root: &Path) -> Vec<MrProfile> {
     out
 }
 
-#[tauri::command]
-pub fn sync_modrinth_profiles(
-    app: AppHandle,
-    db: State<'_, DbState>,
-) -> Result<ModrinthSyncResult, String> {
-    let appdata = std::env::var("APPDATA").map_err(|_| "APPDATA not set".to_string())?;
+/// Upserts every Modrinth App profile as a game.
+/// Returns (synced, icons, ids, modrinth_installed).
+pub fn sync_modrinth_into(
+    conn: &Connection,
+    now: &str,
+) -> Result<(usize, usize, HashSet<String>, bool), String> {
+    let mut ids = HashSet::new();
+    let Ok(appdata) = std::env::var("APPDATA") else {
+        return Ok((0, 0, ids, false));
+    };
     let mr_root = Path::new(&appdata).join("ModrinthApp");
-    let nexus_dir = Path::new(&appdata).join("nexus");
-    let icons_dir = nexus_dir.join("modrinth_icons");
-    let _ = fs::create_dir_all(&icons_dir);
-
+    if !mr_root.join("app.db").is_file() {
+        return Ok((0, 0, ids, false));
+    }
+    let icons_dir = crate::commands::minecraft::icon_cache_dir();
     let mr_exe = find_modrinth_exe().unwrap_or_default();
     let profiles = read_modrinth_profiles(&mr_root);
-
-    let now_secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    let now = unix_to_iso8601(now_secs);
-
-    let conn = db.conn.lock().map_err(|e| e.to_string())?;
 
     // Clean up legacy helper collection if present so Modrinth lives purely in its own tab
     let _ = conn.execute(
         "DELETE FROM collection_games WHERE collection_id = 'collection_modrinth'",
         [],
     );
-    let _ = conn.execute(
-        "DELETE FROM collections WHERE id = 'collection_modrinth'",
-        [],
-    );
+    let _ = conn.execute("DELETE FROM collections WHERE id = 'collection_modrinth'", []);
 
-    let mut synced = 0usize;
     let mut icons_copied = 0usize;
 
     for prof in profiles {
@@ -147,17 +132,11 @@ pub fn sync_modrinth_profiles(
             continue;
         }
 
-        let safe_id: String = prof
-            .folder
-            .to_ascii_lowercase()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect();
-        let game_id = format!("modrinth_{}", safe_id);
+        let game_id = format!("modrinth_{}", crate::commands::minecraft::safe_id(&prof.folder));
         let source_id = format!("modrinth:{}", prof.folder);
 
         let mut custom_cover: Option<String> = None;
-        if let Some(ref raw_icon) = prof.icon_path {
+        if let (Some(raw_icon), Some(icons_dir)) = (prof.icon_path.as_ref(), icons_dir.as_ref()) {
             let clean = raw_icon.trim();
             if !clean.is_empty() {
                 let abs = PathBuf::from(clean);
@@ -174,9 +153,8 @@ pub fn sync_modrinth_profiles(
                         .extension()
                         .and_then(|e| e.to_str())
                         .unwrap_or("png");
-                    let dest = icons_dir.join(format!("{}.{}", safe_id, ext));
+                    let dest = icons_dir.join(format!("{}.{}", game_id, ext));
                     if fs::copy(&src_file, &dest).is_ok() {
-                        let _ = app.asset_protocol_scope().allow_file(&dest);
                         custom_cover = Some(dest.to_string_lossy().to_string());
                         icons_copied += 1;
                     }
@@ -200,14 +178,14 @@ pub fn sync_modrinth_profiles(
                 id, name, source, source_id, source_hint,
                 folder_path, exe_path, exe_name,
                 developer, publisher, description,
-                custom_cover, custom_hero, status,
+                custom_cover, status,
                 total_play_time, last_played, is_hidden,
                 added_at, updated_at
             ) VALUES (
                 ?1, ?2, 'standalone', ?3, 'Modrinth',
-                ?4, ?5, 'Modrinth App.exe',
-                'Modrinth', 'Minecraft', 'Modrinth Minecraft-Profil',
-                ?6, ?6, ?7,
+                ?4, ?5, NULL,
+                'Mojang', 'Modrinth App', 'Modrinth-App-Profil',
+                ?6, ?7,
                 ?8, ?9, 0,
                 ?10, ?10
             )
@@ -216,8 +194,9 @@ pub fn sync_modrinth_profiles(
                 source = 'standalone',
                 folder_path = excluded.folder_path,
                 exe_path = excluded.exe_path,
+                exe_name = NULL,
                 custom_cover = COALESCE(excluded.custom_cover, games.custom_cover),
-                custom_hero = COALESCE(excluded.custom_hero, games.custom_hero),
+                status = CASE WHEN games.status = 'removed' THEN excluded.status ELSE games.status END,
                 total_play_time = MAX(games.total_play_time, excluded.total_play_time),
                 last_played = COALESCE(excluded.last_played, games.last_played),
                 updated_at = excluded.updated_at",
@@ -236,13 +215,10 @@ pub fn sync_modrinth_profiles(
         )
         .map_err(|e| e.to_string())?;
 
-        synced += 1;
+        ids.insert(game_id);
     }
 
-    Ok(ModrinthSyncResult {
-        synced,
-        icons_copied,
-    })
+    Ok((ids.len(), icons_copied, ids, true))
 }
 
 fn rule_allows_windows(rules: Option<&serde_json::Value>) -> bool {
@@ -354,12 +330,7 @@ pub fn launch_modrinth_instance(game_id: &str) -> Result<u32, String> {
         return Err("Modrinth app.db nicht gefunden.".to_string());
     }
 
-    let conn = Connection::open(&db_file).or_else(|_| {
-        Connection::open_with_flags(
-            &db_file,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-    })
+    let conn = open_modrinth_db(&db_file)
     .map_err(|e| format!("Modrinth app.db konnte nicht geöffnet werden: {}", e))?;
     let _ = conn.busy_timeout(std::time::Duration::from_millis(800));
 
@@ -380,12 +351,7 @@ pub fn launch_modrinth_instance(game_id: &str) -> Result<u32, String> {
         .map_err(|e| e.to_string())?;
 
     for (inst_id, folder, name) in rows.flatten() {
-        let safe_id: String = folder
-            .to_ascii_lowercase()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect();
-        if format!("modrinth_{}", safe_id) == game_id {
+        if format!("modrinth_{}", crate::commands::minecraft::safe_id(&folder)) == game_id {
             matched_inst = Some((inst_id, folder, name));
             break;
         }
@@ -600,18 +566,16 @@ pub fn launch_modrinth_instance(game_id: &str) -> Result<u32, String> {
         }
     }
 
-    let mut all_args: Vec<String> = Vec::new();
-    all_args.extend(jvm_args);
-    all_args.push(main_class);
-    all_args.extend(game_args);
-
-    // Java 9+ supports @argfile so huge modded classpaths never exceed Windows' 32 KB command-line limit
+    // Java 9+ reads the long JVM part (classpath!) from an @argfile so huge
+    // modpacks never exceed Windows' 32 KB command-line limit. Main class and
+    // game arguments stay on the command line: the argfile is left on disk,
+    // so the Minecraft access token must never be written into it.
     let mut cmd = std::process::Command::new(&final_java);
     cmd.current_dir(&profile_dir);
 
     if required_java >= 9 {
         let argfile_path = profile_dir.join(".nexus_launch.args");
-        let content: String = all_args
+        let content: String = jvm_args
             .iter()
             .map(|a| escape_java_argfile_token(a))
             .collect::<Vec<_>>()
@@ -620,8 +584,10 @@ pub fn launch_modrinth_instance(game_id: &str) -> Result<u32, String> {
             .map_err(|e| format!("Konnte Java-Argfile nicht schreiben: {}", e))?;
         cmd.arg(format!("@{}", argfile_path.display()));
     } else {
-        cmd.args(&all_args);
+        cmd.args(&jvm_args);
     }
+    cmd.arg(&main_class);
+    cmd.args(&game_args);
 
     #[cfg(target_os = "windows")]
     {

@@ -38,23 +38,38 @@ Steam, Epic, GOG, Ubisoft Connect, Battle.net, Xbox and your own folders, in one
 
 <br>
 
-## Modrinth Integration (Fork)
+## Minecraft tab (fork)
 
-This fork extends [Nexus](https://github.com/darrenstrydom85/nexus_game-launcher) with native **Modrinth App** support:
+This fork adds a **Minecraft** tab to [Nexus](https://github.com/darrenstrydom85/nexus_game-launcher), so Nexus can be the only launcher you open. Modrinth App profiles launch directly through Java; Prism Launcher is the engine underneath for everything else (accounts, Java, mod loaders).
 
-- **Dedicated Modrinth Tab:** Adds a **Modrinth** tab directly to the top navigation bar — keeping your Minecraft instances neatly separated from *Home* and *Library → All games*.
-- **Automatic Profile, Icon & Playtime Sync:** Reads your installed Modrinth instances (`%APPDATA%\ModrinthApp\app.db`), copies each profile's real icon, and imports playtime and last-played timestamps with one click.
-- **Direct Java Instance Launching:** Clicking **Play** launches the selected Minecraft instance directly via its configured Java runtime, merged Modrinth version JSON, libraries, natives, and active Modrinth Minecraft account (using Java `@argfile` so large modpacks launch cleanly without opening the Modrinth GUI).
+**Nothing to install by hand.** If Prism Launcher is missing, Nexus downloads the newest official release from GitHub, checks its SHA-256 and installs it silently; Prism then fetches the right Java on its own. Only the Microsoft sign-in happens once in Prism.
+
+What the tab does:
+
+1. **All instances in one place**: Prism instances and Modrinth App profiles, with icon, play time, Minecraft version and loader. Play runs `prismlauncher --launch`; no Prism window opens.
+2. **One-click modpacks**: search Modrinth inside Nexus and press *Installieren*. Nexus installs the `.mrpack` itself into a new Prism instance (sha512-checked downloads, progress bar, no dialog). Links, `.mrpack`/`.zip` files and CurseForge/FTB *Install* buttons go through Prism.
+3. **Modpack updates**: checks Modrinth for a newer pack version and updates in place; only the old pack files are replaced, worlds and your own mods stay.
+4. **New instances**: any Minecraft release or snapshot with Vanilla, Fabric, Quilt, NeoForge or Forge (loader version from Prism's metadata).
+5. **Account switcher**: pick which Prism account plays (`--profile`).
+6. **Jump into a world**: worlds listed per instance, newest first; play starts straight in that world (`--world`).
+7. **Join a server**: servers from the instance's `servers.dat`, one click to join (`--server`).
+8. **Crash detection**: when a session ends with a new crash report, Nexus says so and opens the report on click.
+9. **World backups**: one click zips a world to `Documents\Nexus\Minecraft-Backups\<instance>`.
+10. **Instance settings and folders**: RAM per instance, mod/resource pack/shader counts, quick access to mods, saves, screenshots, logs, config.
+
+**Play time is recorded reliably**: Nexus follows the Java process that belongs to the instance folder (whole-folder match, so `26.2` never matches `26.2(1)`), waits up to 20 minutes for a first modpack launch, and also records sessions started outside Nexus (straight from Prism or the Modrinth App) through a background watcher.
+
+Also: library scans no longer archive Minecraft entries, IGDB is never asked about them, icons survive a restart, the Modrinth database is opened read-only, and the Minecraft access token is never written to disk. `Nexus.exe --hidden` starts in the tray.
+
+GitHub Actions (`.github/workflows/windows-build.yml`) runs the tests, including one that really installs Prism on the clean runner, and builds `Nexus.exe` (artifact `nexus-windows`).
 
 ### How to Install (Windows 10 / 11)
 
-1. Go to the **[Releases](https://github.com/MrLinuxmnt/Modrinth-intigration-for-nexus-game-launcher/releases/latest)** page and download **`Nexus-1.0.4-Modrinth-Win64.zip`**.
-2. Extract the ZIP archive:
-   - **Fresh install:** Extract `Nexus.exe` and `WebView2Loader.dll` into any folder (e.g. `D:\Programme\Nexus`) and run `Nexus.exe`.
-   - **Existing Nexus installation:** Close Nexus, back up your existing `Nexus.exe`, and replace it with the `Nexus.exe` and `WebView2Loader.dll` from the ZIP (your existing library and stats in `%APPDATA%\nexus` are kept automatically).
-3. Open **Nexus**, click the green **Modrinth** tab in the top bar, and press **„Profile synchronisieren“** to import all your Modrinth profiles and icons.
+1. Go to the **[Releases](https://github.com/MrLinuxmnt/Modrinth-intigration-for-nexus-game-launcher/releases/latest)** page and download the Nexus ZIP.
+2. Close Nexus, back up your existing `Nexus.exe`, and replace it with the `Nexus.exe` from the ZIP. Your library and stats in `%APPDATA%\nexus` are kept.
+3. Open **Nexus** and click the green **Minecraft** tab. Prism instances and Modrinth profiles load automatically.
 
-> **Note on Minecraft Login Tokens:** Direct launching uses the active Minecraft session stored by the Modrinth App. If your Microsoft token expires or a new profile has never been launched yet, start that profile once in the Modrinth App to refresh its token/cache — afterwards it launches directly from Nexus with one click.
+> **Note on Minecraft login tokens (Modrinth App profiles):** direct launching uses the session stored by the Modrinth App. If the token has expired, start the profile once in the Modrinth App to refresh it. Prism instances refresh their login on every launch.
 
 ### Building from Source
 
@@ -65,7 +80,7 @@ npm install
 npx tauri build --no-bundle
 ```
 
-The compiled executable will be at `nexus/src-tauri/target/release/Nexus.exe`.
+The compiled executable will be at `nexus/src-tauri/target/release/Nexus.exe`. GitHub Actions builds the same `Nexus.exe` on every push (`.github/workflows/windows-build.yml`, artifact `nexus-windows`).
 
 ---
 
@@ -77,7 +92,7 @@ Nexus scans your PC on first launch and keeps watching. No logins, no API keys, 
 
 <div align="center">
 
-**Steam** &nbsp;·&nbsp; **Epic Games** &nbsp;·&nbsp; **GOG** &nbsp;·&nbsp; **Ubisoft Connect** &nbsp;·&nbsp; **Battle.net** &nbsp;·&nbsp; **Xbox / Game Pass** &nbsp;·&nbsp; **Modrinth** &nbsp;·&nbsp; **Your own folders**
+**Steam** &nbsp;·&nbsp; **Epic Games** &nbsp;·&nbsp; **GOG** &nbsp;·&nbsp; **Ubisoft Connect** &nbsp;·&nbsp; **Battle.net** &nbsp;·&nbsp; **Xbox / Game Pass** &nbsp;·&nbsp; **Minecraft (Prism, Modrinth)** &nbsp;·&nbsp; **Your own folders**
 
 </div>
 

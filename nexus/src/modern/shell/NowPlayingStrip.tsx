@@ -4,6 +4,7 @@ import { Crosshair, Square } from "lucide-react";
 import { cn, formatRunningTimer } from "@/lib/utils";
 import { EASE_OUT } from "@/lib/motion";
 import { useGameStore } from "@/stores/gameStore";
+import { isMinecraftGame } from "@/lib/minecraft";
 
 interface NowPlayingStripProps {
   onStop: () => void;
@@ -116,7 +117,8 @@ function StripContent({
 
       <span className="flex-1" />
 
-      {launching && (
+      {/* Minecraft is found by its instance folder; picking an exe would be wrong. */}
+      {launching && !isMinecraftGame({ id: gameId }) && (
         <button
           type="button"
           data-testid="now-playing-strip-identify"

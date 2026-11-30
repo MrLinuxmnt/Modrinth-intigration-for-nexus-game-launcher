@@ -462,7 +462,10 @@ pub(crate) fn confirm_games_impl(
     for source in &scanned_sources {
         let mut sel = tx
             .prepare(
-                "SELECT id, source_id, folder_path FROM games WHERE source = ?1 AND status != 'removed'",
+                // Minecraft instances are `standalone` rows the folder scanner
+                // never sees; their own sync archives them (commands/minecraft.rs).
+                "SELECT id, source_id, folder_path FROM games WHERE source = ?1 AND status != 'removed' \
+                 AND substr(id, 1, 6) != 'prism_' AND substr(id, 1, 9) != 'modrinth_'",
             )?;
         let rows = sel
             .query_map(params![source], |row| {

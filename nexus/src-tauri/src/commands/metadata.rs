@@ -247,7 +247,7 @@ pub async fn fetch_all_metadata(
                  WHERE (description IS NULL OR cover_url IS NULL) \
                  AND (is_hidden = 0 OR is_hidden IS NULL) \
                  AND (status IS NULL OR status != 'removed') \
-                 AND id NOT LIKE 'modrinth_%'",
+                 AND substr(id, 1, 6) != 'prism_' AND substr(id, 1, 9) != 'modrinth_'",
             )?;
         let ids: Vec<String> = stmt
             .query_map([], |row| row.get(0))?

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   EyeOff,
   FolderOpen,
@@ -8,6 +9,7 @@ import {
   Maximize2,
   PanelRight,
   Pencil,
+  Blocks,
   Play,
   RefreshCw,
 } from "lucide-react";
@@ -18,6 +20,7 @@ import { useQueueStore } from "@/stores/queueStore";
 import { useTagStore } from "@/stores/tagStore";
 import { useToastStore } from "@/stores/toastStore";
 import { useUiStore } from "@/stores/uiStore";
+import { isMinecraftGame, isPrismGame } from "@/lib/minecraft";
 import {
   addGameToCollection,
   hideGame,
@@ -82,6 +85,18 @@ export function GameMenuItems({
       <M.Item data-testid="menu-play" onSelect={() => onPlay(game)} disabled={archived}>
         <Play {...ICON} /> Play
       </M.Item>
+      {isPrismGame(game) && (
+        <M.Item
+          data-testid="menu-prism-manage"
+          onSelect={() =>
+            void invoke("open_prism", { gameId: game.id }).catch((e) =>
+              addToast({ type: "error", message: String(e) }),
+            )
+          }
+        >
+          <Blocks {...ICON} /> Mods verwalten
+        </M.Item>
+      )}
       {showQuickView && (
         <M.Item data-testid="menu-quick-view" onSelect={() => useUiStore.getState().setQuickViewGameId(game.id)}>
           <PanelRight {...ICON} /> Quick view
@@ -215,7 +230,8 @@ export function GameMenuItems({
       <M.Item data-testid="menu-artwork" onSelect={() => onSearchMetadata(game)}>
         <ImagePlus {...ICON} /> Update artwork…
       </M.Item>
-      <M.Item
+      {/* IGDB knows no single Minecraft instance: refetching would only attach wrong data. */}
+      {!isMinecraftGame(game) && <M.Item
         data-testid="menu-refetch"
         onSelect={() => {
           addToast({ type: "info", message: `Re-fetching metadata for ${game.name}…` });
@@ -224,7 +240,7 @@ export function GameMenuItems({
         }}
       >
         <RefreshCw {...ICON} /> Re-fetch metadata
-      </M.Item>
+      </M.Item>}
       <M.Item data-testid="menu-edit" onSelect={() => onEdit(game)}>
         <Pencil {...ICON} /> Edit game…
       </M.Item>

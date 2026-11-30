@@ -20,6 +20,7 @@ import { FilterChips } from "./FilterChips";
 import { GameGridView } from "./GameGridView";
 import { CompletedTab, EmptyState } from "./CompletedTab";
 import { ArchiveTab } from "./ArchiveTab";
+import { isMinecraftGame } from "@/lib/minecraft";
 
 export interface LibraryPageProps extends GameMenuHandlers {
   onNewCollection: () => void;
@@ -79,9 +80,9 @@ export function LibraryPage({
     [masteryTiers],
   );
 
-  // Hidden games never show; Modrinth profiles live in their own dedicated Modrinth tab.
+  // Hidden games never show; Minecraft instances live in their own Minecraft tab.
   const visible = React.useMemo(
-    () => games.filter((g) => !hiddenIds.includes(g.id) && !g.id.startsWith("modrinth_")),
+    () => games.filter((g) => !hiddenIds.includes(g.id) && !isMinecraftGame(g)),
     [games, hiddenIds],
   );
   const installed = React.useMemo(() => visible.filter((g) => g.status !== "removed"), [visible]);

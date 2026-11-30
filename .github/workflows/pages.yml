@@ -22,6 +22,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Only the original repo owns the website; forks skip it.
+    if: github.repository == 'darrenstrydom85/nexus_game-launcher'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

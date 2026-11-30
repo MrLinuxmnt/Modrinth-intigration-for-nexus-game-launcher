@@ -102,7 +102,7 @@ export function TopBar({ onResync, isSyncing, onOpenSettings, onOpenUpdate }: To
   const tabs: Tab[] = [
     { id: "home", label: "Home", icon: <Home className={ICON} strokeWidth={1.5} /> },
     { id: "library", label: "Library", icon: <Library className={ICON} strokeWidth={1.5} /> },
-    { id: "modrinth", label: "Modrinth", icon: <Boxes className={`${ICON} text-[#1bd96a]`} strokeWidth={1.6} /> },
+    { id: "minecraft", label: "Minecraft", icon: <Boxes className={`${ICON} text-[#1bd96a]`} strokeWidth={1.6} /> },
     { id: "stats", label: "Stats", icon: <BarChart3 className={ICON} strokeWidth={1.5} /> },
     { id: "achievements", label: "Achievements", icon: <Award className={ICON} strokeWidth={1.5} /> },
     ...(twitchEnabled
